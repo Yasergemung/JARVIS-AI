@@ -28,7 +28,12 @@ from tts import generate_speech
 # =========================================================
 
 BASE_DIR = Path(__file__).resolve().parent
-DB_PATH = BASE_DIR / "jarvis.db"
+
+if os.getenv("VERCEL"):
+    DB_PATH = Path("/tmp/jarvis.db")
+else:
+    DB_PATH = BASE_DIR / "jarvis.db"
+
 STATIC_DIR = BASE_DIR / "static"
 
 TIMEZONE = ZoneInfo("Africa/Cairo")
