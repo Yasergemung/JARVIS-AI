@@ -1,23 +1,14 @@
 
 import asyncio
 import os
-import uuid
-from pathlib import Path
+import base64
 
 import requests
 from dotenv import load_dotenv
 
 
-# إعداد المسارات
-BASE_DIR = Path(__file__).resolve().parent
-STATIC_DIR = BASE_DIR / "static"
-AUDIO_DIR = STATIC_DIR / "audio"
+load_dotenv(override=True)
 
-AUDIO_DIR.mkdir(parents=True, exist_ok=True)
-
-load_dotenv(BASE_DIR / ".env", override=True)
-
-# إعداد SILMA
 API_KEY = os.getenv("SILMA_API_KEY")
 API_URL = "https://api.silma.ai/tts/v2/generate"
 
@@ -26,12 +17,10 @@ VOICE_ID = "omar"
 
 SPEECH_RATE = 0.9
 CREATIVITY = 0.2
-
 MAX_CHARS = 950
 
 
 def split_text(text: str, limit: int = MAX_CHARS):
-    """تقسيم النص إلى أجزاء مناسبة لخدمة SILMA."""
     text = " ".join(text.split())
 
     if not text:
@@ -54,11 +43,10 @@ def split_text(text: str, limit: int = MAX_CHARS):
     return chunks
 
 
-def generate_audio_file(text: str) -> str:
-    """إرسال النص إلى SILMA وحفظ الصوت الناتج."""
+def generate_audio_file(text: str) -> bytes:
 
     if not API_KEY:
-        raise RuntimeError("SILMA_API_KEY غير موجود في ملف .env")
+        raise RuntimeError("SILMA_API_KEY is missing")
 
     payload = {
         "model_id": MODEL_ID,
@@ -88,18 +76,17 @@ def generate_audio_file(text: str) -> str:
         )
 
     if not response.content:
-        raise RuntimeError("SILMA أعادت ملفًا صوتيًا فارغًا")
+        raise RuntimeError("SILMA returned empty audio")
 
     return response.content
 
 
 async def generate_speech(text: str):
-    """إنشاء ملف MP3 وإرجاع رابطه."""
 
     chunks = split_text(text)
 
     if not chunks:
-        raise ValueError("النص فارغ")
+        raise ValueError("Text is empty")
 
     audio_parts = []
 
@@ -110,26 +97,10 @@ async def generate_speech(text: str):
         )
         audio_parts.append(audio_data)
 
-    # دمج أجزاء MP3 في ملف واحد
-    filename = f"{uuid.uuid4().hex}.mp3"
-    output_path = AUDIO_DIR / filename
+    audio_bytes = b"".join(audio_parts)
 
-    with output_path.open("wb") as audio_file:
-        for part in audio_parts:
-            audio_file.write(part)
+    encoded_audio = base64.b64encode(
+        audio_bytes
+    ).decode("ascii")
 
-    return f"/static/audio/{filename}"
-
-
-if __name__ == "__main__":
-
-    async def test():
-        url = await generate_speech(
-            "مرحباً يا مهندس ياسر. أنا جارفس، مساعدك الذكي. "
-            "تم تشغيل نظام الصوت الجديد باستخدام خدمة SILMA."
-        )
-
-        print("Audio generated successfully:")
-        print(url)
-
-    asyncio.run(test())
+    return f"data:audio/mpeg;base64,{encoded_audio}"
