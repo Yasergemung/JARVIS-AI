@@ -1,0 +1,160 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JARVIS | AI SYSTEM</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<div class="background-grid"></div>
+
+<header class="topbar">
+    <div class="brand">
+        <div class="brand-icon">J</div>
+        <div>
+            <h1>J.A.R.V.I.S</h1>
+            <span>PERSONAL AI SYSTEM</span>
+        </div>
+    </div>
+
+    <div class="system-status">
+        <span class="status-dot"></span>
+        SYSTEM ONLINE
+    </div>
+
+    <div class="owner">
+        OWNER: <strong>ENGINEER YASSER</strong>
+    </div>
+</header>
+
+<main class="dashboard">
+
+    <aside class="side-panel left-panel">
+        <div class="panel">
+            <h3> SYSTEM STATUS</h3>
+            <div class="data-row">
+                <span>AI CORE</span>
+                <strong id="aiStatus">INITIALIZING</strong>
+            </div>
+            <div class="data-row">
+                <span>VOICE ENGINE</span>
+                <strong id="voiceStatus">STANDBY</strong>
+            </div>
+            <div class="data-row">
+                <span>CONNECTION</span>
+                <strong>LOCAL</strong>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h3>JARVIS MEMORY</h3>
+            <div class="memory-icon">◈</div>
+            <p>PERSONAL MEMORY CORE</p>
+            <span class="small-text">READY FOR DATA</span>
+        </div>
+    </aside>
+
+    <section class="core-section">
+
+        <div class="core-label">
+            <span class="status-dot"></span>
+            JARVIS CENTRAL CORE
+        </div>
+
+        <div class="core-container" id="core">
+            <div class="orbit orbit-one"></div>
+            <div class="orbit orbit-two"></div>
+            <div class="orbit orbit-three"></div>
+
+            <div class="core-glow"></div>
+
+            <div class="core-center">
+                <span>J</span>
+            </div>
+        </div>
+
+        <h2 id="mainMessage">GOOD DAY, ENGINEER YASSER</h2>
+        <p id="subMessage">ALL SYSTEMS ARE STANDING BY</p>
+
+        <div class="voice-controls">
+            <button id="listenBtn" class="primary-btn">
+                🎙 ACTIVATE VOICE
+            </button>
+
+            <button id="stopBtn" class="secondary-btn">
+                ■ STOP
+            </button>
+        </div>
+
+        <div class="voice-indicator" id="voiceIndicator">
+            VOICE SYSTEM STANDBY
+        </div>
+
+        <div class="text-input-area">
+            <button id="textToggle" class="text-toggle">
+                OPEN TEXT INPUT
+            </button>
+
+            <div id="textBox" class="text-box hidden">
+                <input id="userInput"
+                       type="text"
+                       placeholder="اكتب أمرك إلى JARVIS...">
+                <button id="sendBtn">SEND</button>
+            </div>
+        </div>
+
+    </section>
+
+    <aside class="side-panel right-panel">
+
+        <div class="panel">
+            <h3>LIVE INFORMATION</h3>
+            <div class="information-window" id="infoWindow">
+                <div class="info-symbol">◈</div>
+                <p>AWAITING COMMAND</p>
+                <span class="small-text">
+                    INFORMATION WILL APPEAR HERE
+                </span>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h3>MISSION CONTROL</h3>
+            <div class="data-row">
+                <span>OWNER</span>
+                <strong>YASSER</strong>
+            </div>
+            <div class="data-row">
+                <span>PROJECT</span>
+                <strong>JARVIS AI</strong>
+            </div>
+            <div class="data-row">
+                <span>MODE</span>
+                <strong>PERSONAL</strong>
+            </div>
+        </div>
+
+    </aside>
+
+</main>
+
+<section class="bottom-panel">
+    <div class="panel">
+        <h3>JARVIS RESPONSE</h3>
+        <p id="responseText">
+            مرحباً مهندس ياسر، أنظمة JARVIS جاهزة.
+        </p>
+    </div>
+
+    <div class="panel clock-panel">
+        <span id="clock">00:00:00</span>
+        <small>LOCAL SYSTEM TIME</small>
+    </div>
+</section>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
