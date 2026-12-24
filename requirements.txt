@@ -1,4 +1,7 @@
 
 fastapi
-uvicorn
+uvicorn[standard]
 apscheduler>=3.10,<4
+python-dotenv
+groq
+requests
