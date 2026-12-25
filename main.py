@@ -32,10 +32,14 @@ from tts import generate_speech
 
 BASE_DIR = Path(__file__).resolve().parent
 
-if os.getenv("VERCEL"):
+IS_VERCEL = bool(os.getenv("VERCEL") or os.getenv("VERCEL_ENV"))
+
+if IS_VERCEL:
     DB_PATH = Path("/tmp/jarvis.db")
 else:
     DB_PATH = BASE_DIR / "jarvis.db"
+
+DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 
 STATIC_DIR = BASE_DIR / "static"
 
