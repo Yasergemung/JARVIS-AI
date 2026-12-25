@@ -3,6 +3,9 @@ import os
 import sqlite3
 import uuid
 import traceback
+import asyncio
+import requests
+import secrets
 
 from pathlib import Path
 from datetime import datetime
@@ -12,7 +15,7 @@ from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 from groq import AsyncGroq
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request, Header
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
@@ -58,6 +61,55 @@ MAX_HISTORY_MESSAGES = 6
 MAX_MESSAGE_CHARS = 1800
 MAX_SYSTEM_CHARS = 3500
 MAX_COMPLETION_TOKENS = 1200
+
+
+# =========================================================
+# TELEGRAM NOTIFICATION SYSTEM
+# =========================================================
+
+TELEGRAM_BOT_TOKEN = os.getenv(
+    "TELEGRAM_BOT_TOKEN", ""
+).strip()
+
+TELEGRAM_CHAT_ID = os.getenv(
+    "TELEGRAM_CHAT_ID", ""
+).strip()
+TELEGRAM_WEBHOOK_SECRET = os.getenv(
+    "TELEGRAM_WEBHOOK_SECRET", ""
+).strip()
+
+def send_telegram_message(message: str):
+
+    if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHAT_ID:
+        raise RuntimeError("Telegram configuration is missing")
+
+    url = (
+        f"https://api.telegram.org/"
+        f"bot{TELEGRAM_BOT_TOKEN}/sendMessage"
+    )
+
+    payload = {
+        "chat_id": TELEGRAM_CHAT_ID,
+        "text": message
+    }
+
+    response = requests.post(
+        url,
+        json=payload,
+        timeout=15
+    )
+
+    if response.status_code != 200:
+        raise RuntimeError(
+            f"Telegram API error: {response.status_code}"
+        )
+
+    result = response.json()
+
+    if not result.get("ok"):
+        raise RuntimeError("Telegram rejected the message")
+
+    return result
 
 
 # =========================================================
@@ -239,6 +291,15 @@ def notify_call_due(call_id: str):
 
     with connect_db() as db:
 
+        call = db.execute(
+            """
+            SELECT title
+            FROM scheduled_calls
+            WHERE id = ?
+            """,
+            (call_id,)
+        ).fetchone()
+
         db.execute(
             """
             UPDATE scheduled_calls
@@ -249,6 +310,16 @@ def notify_call_due(call_id: str):
         )
 
     print(f"JARVIS: Scheduled call is due: {call_id}")
+
+    if call:
+        try:
+            send_telegram_message(
+                f"تنبيه من JARVIS 🤖\n"
+                f"حان موعد التذكير: {call['title']}"
+            )
+        except Exception as error:
+            print("TELEGRAM NOTIFICATION ERROR:", repr(error))
+
     print("Phone provider is not connected yet.")
 
 
@@ -296,7 +367,8 @@ async def lifespan(app: FastAPI):
 
     initialize_db()
 
-    scheduler.start()
+    if not scheduler.running:
+        scheduler.start()
 
     restore_jobs()
 
@@ -309,11 +381,17 @@ async def lifespan(app: FastAPI):
     else:
         print("AI BRAIN: API KEY NOT FOUND")
 
+    if TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID:
+        print("TELEGRAM: CONFIGURED")
+    else:
+        print("TELEGRAM: NOT CONFIGURED")
+
     print("=" * 50)
 
     yield
 
-    scheduler.shutdown()
+    if scheduler.running:
+        scheduler.shutdown()
 
     if groq_client:
         await groq_client.close()
@@ -329,6 +407,43 @@ app = FastAPI(
     version="0.6.0",
     lifespan=lifespan
 )
+
+
+# =========================================================
+# TELEGRAM TEST
+# =========================================================
+
+@app.get("/api/telegram-test")
+async def telegram_test():
+
+    if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHAT_ID:
+
+        raise HTTPException(
+            status_code=503,
+            detail="Telegram configuration is missing"
+        )
+
+    try:
+
+        result = await asyncio.to_thread(
+            send_telegram_message,
+            "مرحباً! أنا JARVIS 🤖\n"
+            "تم الاتصال بنجاح مع Telegram."
+        )
+
+        return {
+            "success": True,
+            "message": "Telegram connected successfully"
+        }
+
+    except Exception as error:
+
+        print("TELEGRAM ERROR:", type(error).__name__, repr(error))
+
+        raise HTTPException(
+            status_code=502,
+            detail="Telegram test failed"
+        )
 
 
 # =========================================================
@@ -375,7 +490,12 @@ def status():
         "status": "ONLINE",
         "ai": "CONFIGURED" if groq_client else "NOT CONFIGURED",
         "model": GROQ_MODEL,
-        "timezone": "Africa/Cairo"
+        "timezone": "Africa/Cairo",
+        "telegram": (
+            "CONFIGURED"
+            if TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID
+            else "NOT CONFIGURED"
+        )
     }
 
 
@@ -433,7 +553,93 @@ async def ai_test():
 # =========================================================
 # AI BRAIN - GROQ
 # =========================================================
+@app.post("/api/telegram-webhook")
+async def telegram_webhook(
+    request: Request,
+    x_telegram_bot_api_secret_token: str | None = Header(
+        default=None,
+        alias="X-Telegram-Bot-Api-Secret-Token"
+    )
+):
+    if not TELEGRAM_WEBHOOK_SECRET:
+        raise HTTPException(
+            status_code=503,
+            detail="Webhook secret is not configured"
+        )
 
+    if not x_telegram_bot_api_secret_token or not secrets.compare_digest(
+        x_telegram_bot_api_secret_token,
+        TELEGRAM_WEBHOOK_SECRET
+    ):
+        raise HTTPException(status_code=403, detail="Invalid secret")
+
+    update = await request.json()
+    message = update.get("message") or {}
+
+    chat = message.get("chat") or {}
+    chat_id = str(chat.get("id", ""))
+
+    if chat_id != TELEGRAM_CHAT_ID:
+        return {"ok": True}
+
+    user_text = (message.get("text") or "").strip()
+
+    if not user_text:
+        return {"ok": True}
+
+    if not groq_client:
+        return {"ok": True}
+
+    conversation_id = f"telegram_{chat_id}"
+    history = conversation_memory.setdefault(conversation_id, [])
+
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        *history[-MAX_HISTORY_MESSAGES:],
+        {
+            "role": "user",
+            "content": user_text[:MAX_MESSAGE_CHARS]
+        }
+    ]
+
+    try:
+        answer = await request_ai(
+            messages,
+            max_tokens=MAX_COMPLETION_TOKENS,
+            temperature=0.7
+        )
+
+        history.extend([
+            {
+                "role": "user",
+                "content": user_text[:MAX_MESSAGE_CHARS]
+            },
+            {
+                "role": "assistant",
+                "content": answer
+            }
+        ])
+
+        conversation_memory[conversation_id] = history[-MAX_HISTORY_MESSAGES:]
+
+        safe_answer = answer[:4000]
+
+        await asyncio.to_thread(
+            send_telegram_message,
+            safe_answer
+        )
+
+        return {"ok": True}
+
+    except Exception as error:
+        print(
+            "TELEGRAM WEBHOOK ERROR:",
+            type(error).__name__,
+            repr(error)
+        )
+
+        return {"ok": True}
+    
 @app.post("/api/chat")
 async def chat_with_jarvis(request: ChatRequest):
 
