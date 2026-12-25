@@ -265,18 +265,21 @@ async def request_ai(messages, max_tokens=1200, temperature=0.7):
 # DATABASE
 # =========================================================
 
-def connect_db():
 
-    db = sqlite3.connect(DB_PATH)
+def connect_db():
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+
+    db = sqlite3.connect(str(DB_PATH))
     db.row_factory = sqlite3.Row
 
     return db
 
 
 def initialize_db():
+    print("DATABASE PATH:", str(DB_PATH))
+    print("DATABASE DIRECTORY EXISTS:", DB_PATH.parent.exists())
 
     with connect_db() as db:
-
         db.execute("""
             CREATE TABLE IF NOT EXISTS scheduled_calls (
                 id TEXT PRIMARY KEY,
@@ -285,6 +288,8 @@ def initialize_db():
                 status TEXT DEFAULT 'pending'
             )
         """)
+
+        db.commit()
 
 
 # =========================================================
